@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "plaincraft-lithostitched-biome-optimizer",
+  "version": "0.1.6.4-local",
+  "name": "PlainCraft Lithostitched Biome Optimizer",
+  "description": "Indexed Lithostitched biome injection with cached MethodHandle TerraBlender search parity, local OpenCL mismatch recovery, climate bridging, and Golden Erdtree sanctuary compatibility.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "local.plaincraftbiomeoptimizer.PlainCraftBiomeOptimizer"
+    ]
+  },
+  "mixins": [
+    "plaincraft-lithostitched-biome-optimizer.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "lithostitched": "1.7.12",
+    "terrablender": "4.1.0.8"
+  },
+  "suggests": {
+    "c2me": "*",
+    "c2me-opts-accel-opencl": "*",
+    "plaincraft_erdtree_sanctuary": ">=0.4.1"
+  }
+}
