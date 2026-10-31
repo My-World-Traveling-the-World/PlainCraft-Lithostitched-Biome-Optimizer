@@ -6,3 +6,6 @@ out/
 bin/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
+
+# 重建基准（缺了就无法构建，必须入库）
+!base/*.jar

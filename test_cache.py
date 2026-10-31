@@ -153,10 +153,32 @@ def verify_minecraft_search_tree_tie(project: Path) -> None:
         shutil.rmtree(build)
     classes = build / "classes"
     classes.mkdir(parents=True)
-    game = Path(r"D:\minecraft\Plain Craft Launcher 2\.minecraft\versions\1.6-RC1")
+    # 版本目录会随整合包改名而变，这里按「remappedJars 里真有 client-intermediary.jar 的那个实例」
+    # 自动定位，不再硬编码 1.6-RC1（那个目录早已不存在，会让整条测试卡在 FileNotFoundError）。
+    versions_root = Path(r"D:\minecraft\Plain Craft Launcher 2\.minecraft\versions")
+    game = None
+    intermediary = None
+    for candidate in sorted(versions_root.iterdir()):
+        if not candidate.is_dir():
+            continue
+        remapped = candidate / ".fabric" / "remappedJars"
+        if not remapped.is_dir():
+            continue
+        for jar in sorted(remapped.glob("minecraft-1.21.1-*")):
+            probe = jar / "client-intermediary.jar"
+            if probe.is_file():
+                game = candidate
+                intermediary = probe
+                break
+        if game is not None:
+            break
+    if game is None:
+        raise FileNotFoundError(
+            "No instance with .fabric/remappedJars/minecraft-1.21.1-*/client-intermediary.jar under "
+            + str(versions_root))
     libraries = Path(r"D:\minecraft\Plain Craft Launcher 2\.minecraft\libraries")
-    metadata = json.loads((game / "1.6-RC1.json").read_text(encoding="utf-8"))
-    classpath = [game / ".fabric" / "remappedJars" / "minecraft-1.21.1-0.19.3" / "client-intermediary.jar"]
+    metadata = json.loads((game / (game.name + ".json")).read_text(encoding="utf-8"))
+    classpath = [intermediary]
     for library in metadata.get("libraries", []):
         relative = library.get("downloads", {}).get("artifact", {}).get("path")
         if relative:

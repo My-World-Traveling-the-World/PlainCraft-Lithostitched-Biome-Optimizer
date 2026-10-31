@@ -11,9 +11,9 @@ import tempfile
 import zipfile
 
 
-VERSION = "0.1.6.4-local"
-BASE_VERSION = "0.1.3.4-local"
-BASE_SHA256 = "27BF9E4BD62CDCFD98DDB3FFC4232404DBBA3651764326C161AFE80ED9389093"
+VERSION = "0.1.6.5-local"
+BASE_VERSION = "0.1.6.4-local"
+BASE_SHA256 = "9C17FB4F2980EB72AF86F0B0C16E974D95A663E5A1750ADE93A368CA857C58C8"
 MOD_ID = "plaincraft-lithostitched-biome-optimizer"
 TARGET_SOURCES = (
     "net/minecraft/PlainCraftDeterministicSearchTree.java",

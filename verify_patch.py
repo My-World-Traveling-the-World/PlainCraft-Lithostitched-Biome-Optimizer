@@ -6,6 +6,9 @@ import json
 from pathlib import Path
 import zipfile
 
+# 版本号的唯一来源是 build_patch.py 的 VERSION，避免两处各写一遍漂移
+from build_patch import VERSION as EXPECTED_VERSION
+
 
 REQUIRED_ENTRIES = {
     "fabric.mod.json",
@@ -53,8 +56,12 @@ def main() -> None:
         }
         if set(mixins.get("mixins", [])) != expected_mixins:
             raise RuntimeError("Unexpected mixin list")
-        if mod_json.get("version") != "0.1.6.4-local":
-            raise RuntimeError("Unexpected optimizer version")
+        if mod_json.get("version") != EXPECTED_VERSION:
+            raise RuntimeError(
+                "Unexpected optimizer version: got "
+                + str(mod_json.get("version"))
+                + ", expected "
+                + EXPECTED_VERSION)
         removed = {
             "local/plaincraftbiomeoptimizer/mixin/ChunkGenerationStepMixin.class",
             "local/plaincraftbiomeoptimizer/mixin/ChunkStorageSaveMixin.class",
