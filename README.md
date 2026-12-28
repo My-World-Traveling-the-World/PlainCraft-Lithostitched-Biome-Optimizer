@@ -22,6 +22,8 @@
 
 当前源码版本为 `0.1.6.5-local`（以 `base/plaincraft-lithostitched-biome-optimizer-0.1.6.4-local.jar` 作为增量重建基准）。
 
+CPU 和 OpenCL 的基础群系查询均支持黄金树圣域、圣名之城单独或同时安装。两座巨构各自按当前世界的采样器提供群系。加载和卸载时通过 `plaincraft-lithostitched-biome-optimizer:invalidate_layout_v1` 清空列缓存和三维缓存，写回前检查查询开始时的布局代次与数据源代次，防止旧请求覆盖新世界的结果。离线验证包含四种安装组合与切换场景，实际 GPU 驱动及模组联装结果需在游戏日志中核对。
+
 ---
 
 ## 解决的问题与优化机制
@@ -62,7 +64,7 @@ flowchart LR
 | **Java** | `21` 编译目标（构建脚本默认使用 JDK 25） | Mixin `compatibilityLevel` 为 `JAVA_21` |
 | **Lithostitched** | `>=1.7.12` | 必填 |
 | **TerraBlender** | `4.1.0.8` | 必填 |
-| **建议搭配（Suggests）** | `c2me`、`c2me-opts-accel-opencl`、`plaincraft_erdtree_sanctuary >=0.4.1` | 启用 OpenCL 气候/基础群系桥接与黄金树圣域兼容 |
+| **建议搭配（Suggests）** | `c2me`、`c2me-opts-accel-opencl`、`plaincraft_erdtree_sanctuary >=0.4.1`、`ac_nailong_1` | 启用 OpenCL 气候及基础群系桥接，按安装情况接入黄金树圣域和圣名之城 |
 
 > 本项目**不使用** JVM `-D` 系统属性或独立 `.properties` 配置文件；所有优化开关、抽样频率与熔断阈值均为内置策略。
 

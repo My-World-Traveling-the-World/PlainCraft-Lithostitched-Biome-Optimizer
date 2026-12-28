@@ -43,11 +43,28 @@ public final class BiomeResultCache {
             int quartY,
             int quartZ,
             Object value) {
-        if (value == null) {
+        putIfCurrent(source, sampler, sourceGeneration, quartX, quartY, quartZ, value, currentEpoch());
+    }
+
+    public static long currentEpoch() {
+        return EPOCH.get();
+    }
+
+    /** 结果归属查询开始时的布局。中途切换世界时，迟到的计算不能占用新布局的缓存。 */
+    public static void putIfCurrent(
+            Object source,
+            Object sampler,
+            long sourceGeneration,
+            int quartX,
+            int quartY,
+            int quartZ,
+            Object value,
+            long lookupEpoch) {
+        if (value == null || lookupEpoch != currentEpoch()) {
             return;
         }
         Table table = LOCAL.get();
-        table.ensureEpoch(EPOCH.get());
+        table.ensureEpoch(lookupEpoch);
         int index = index(source, sampler, sourceGeneration, quartX, quartY, quartZ);
         table.sources[index] = source;
         table.samplers[index] = sampler;

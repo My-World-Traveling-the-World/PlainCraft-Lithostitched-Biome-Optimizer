@@ -22,6 +22,7 @@
   "suggests": {
     "c2me": "*",
     "c2me-opts-accel-opencl": "*",
-    "plaincraft_erdtree_sanctuary": ">=0.4.1"
+    "plaincraft_erdtree_sanctuary": ">=0.4.1",
+    "ac_nailong_1": "*"
   }
 }

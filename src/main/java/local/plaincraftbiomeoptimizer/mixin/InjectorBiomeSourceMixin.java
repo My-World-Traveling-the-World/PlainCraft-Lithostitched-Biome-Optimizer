@@ -459,9 +459,11 @@ public abstract class InjectorBiomeSourceMixin implements OpenCLBiomeResolver {
 
         long timingStart = BiomeOptimizerTelemetry.beginCall();
         long lookupGeneration = this.plaincraft$sourceGeneration;
+        long lookupEpoch = 0L;
         class_6880<class_1959> cached = null;
         int cacheOutcome = BiomeOptimizerTelemetry.CACHE_BYPASS;
         if (!openCLPoint && this.plaincraft$resultCacheEnabled) {
+            lookupEpoch = BiomeResultCache.currentEpoch();
             cached = this.plaincraft$getCached(
                     sampler, lookupGeneration, quartX, quartY, quartZ);
             if (cached == null) {
@@ -576,6 +578,7 @@ public abstract class InjectorBiomeSourceMixin implements OpenCLBiomeResolver {
                 cached,
                 cacheOutcome,
                 lookupGeneration,
+                lookupEpoch,
                 sampler,
                 quartX,
                 quartY,
@@ -697,20 +700,18 @@ public abstract class InjectorBiomeSourceMixin implements OpenCLBiomeResolver {
             class_6880<class_1959> cached,
             int cacheOutcome,
             long lookupGeneration,
+            long lookupEpoch,
             class_6544.class_6552 sampler,
             int quartX,
             int quartY,
             int quartZ,
             class_6880<class_1959> computed) {
-        long currentGeneration = this.plaincraft$sourceGeneration;
+        if (cacheOutcome == BiomeOptimizerTelemetry.CACHE_BYPASS || !this.plaincraft$resultCacheEnabled
+                || this.plaincraft$sourceGeneration != lookupGeneration
+                || lookupEpoch != BiomeResultCache.currentEpoch()) {
+            return computed;
+        }
         if (cacheOutcome == BiomeOptimizerTelemetry.CACHE_HIT) {
-            if (!this.plaincraft$resultCacheEnabled || currentGeneration != lookupGeneration) {
-                if (this.plaincraft$resultCacheEnabled) {
-                    BiomeResultCache.put(
-                            this, sampler, currentGeneration, quartX, quartY, quartZ, computed);
-                }
-                return computed;
-            }
             boolean matched = cached == computed || cached.equals(computed);
             BiomeOptimizerTelemetry.recordCacheParity(matched);
             if (!matched) {
@@ -719,16 +720,9 @@ public abstract class InjectorBiomeSourceMixin implements OpenCLBiomeResolver {
             }
             return cached;
         }
-        if (cacheOutcome == BiomeOptimizerTelemetry.CACHE_MISS
-                && this.plaincraft$resultCacheEnabled) {
-            BiomeResultCache.put(
-                    this,
-                    sampler,
-                    this.plaincraft$sourceGeneration,
-                    quartX,
-                    quartY,
-                    quartZ,
-                    computed);
+        if (cacheOutcome == BiomeOptimizerTelemetry.CACHE_MISS) {
+            BiomeResultCache.putIfCurrent(
+                    this, sampler, lookupGeneration, quartX, quartY, quartZ, computed, lookupEpoch);
         }
         return computed;
     }

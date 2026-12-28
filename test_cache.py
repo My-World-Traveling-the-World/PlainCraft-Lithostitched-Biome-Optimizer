@@ -35,8 +35,15 @@ public final class BiomeResultCacheHarness {
         require(BiomeResultCache.get(source, otherSampler, 1L, 10, 20, 30) == null, "sampler identity");
         require(BiomeResultCache.get(source, sampler, 2L, 10, 20, 30) == null, "generation");
         require(BiomeResultCache.get(source, sampler, 1L, 11, 20, 30) == null, "coordinate");
+        long oldEpoch = BiomeResultCache.currentEpoch();
         BiomeResultCache.advanceEpoch();
         require(BiomeResultCache.get(source, sampler, 1L, 10, 20, 30) == null, "epoch invalidation");
+        BiomeResultCache.putIfCurrent(source, sampler, 1L, 10, 20, 30, value, oldEpoch);
+        require(BiomeResultCache.get(source, sampler, 1L, 10, 20, 30) == null, "late result after unload");
+        Object next = new Object();
+        BiomeResultCache.putIfCurrent(source, sampler, 1L, 10, 20, 30, next, BiomeResultCache.currentEpoch());
+        BiomeResultCache.putIfCurrent(source, sampler, 1L, 10, 20, 30, value, oldEpoch);
+        require(BiomeResultCache.get(source, sampler, 1L, 10, 20, 30) == next, "new world wins");
 
         int threadCount = 32;
         int iterations = 200_000;

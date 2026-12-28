@@ -1,5 +1,8 @@
 package local.plaincraftbiomeoptimizer;
 
+import java.lang.invoke.LambdaMetafactory;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
@@ -10,12 +13,22 @@ import net.minecraft.class_6880;
 
 public final class BiomeCompatibility {
     private static final Resolver NOOP = (sampler, blockX, blockZ) -> null;
-    private static final Resolver SANCTUARY = loadSanctuary();
+    private static final Resolver SANCTUARY = combine(loadSanctuary(), loadCity());
     private static final AtomicLong CACHE_EPOCH = new AtomicLong();
     private static final ThreadLocal<ColumnCache> COLUMN_CACHE =
             ThreadLocal.withInitial(ColumnCache::new);
     private static final LongAdder COLUMN_CACHE_HITS = new LongAdder();
     private static final LongAdder COLUMN_CACHE_MISSES = new LongAdder();
+
+    static {
+        // 预热线程可能在巨构 LOAD 前已查过普通群系。布局切换后同时淘汰按列及三维结果。
+        Runnable invalidate = () -> {
+            CACHE_EPOCH.incrementAndGet();
+            BiomeResultCache.advanceEpoch();
+        };
+        FabricLoader.getInstance().getObjectShare().put(
+                "plaincraft-lithostitched-biome-optimizer:invalidate_layout_v1", invalidate);
+    }
 
     private BiomeCompatibility() {
     }
@@ -47,6 +60,35 @@ public final class BiomeCompatibility {
                 "[PlainCraft Biome Optimizer] Sanctuary column cache: hits=%d, misses=%d, "
                         + "hit=%.2f%%, resolverCalls=%d.%n",
                 hits, misses, hitPercent, misses);
+    }
+
+    private static Resolver combine(Resolver tree, Resolver city) {
+        if (tree == NOOP) return city;
+        if (city == NOOP) return tree;
+        return (sampler, x, z) -> {
+            var biome = tree.resolve(sampler, x, z);
+            return biome != null ? biome : city.resolve(sampler, x, z);
+        };
+    }
+
+    /** 城市可以单装。启动期只绑定一次公开的 biomeAt，热路径直接走 Resolver。 */
+    private static Resolver loadCity() {
+        if (!FabricLoader.getInstance().isModLoaded("ac_nailong_1")) return NOOP;
+        try {
+            var lookup = MethodHandles.lookup();
+            var owner = Class.forName("local.plaincraft.acnailong1.SanctuaryRuntime", false,
+                    BiomeCompatibility.class.getClassLoader());
+            var signature = MethodType.methodType(class_6880.class, class_6544.class_6552.class,
+                    int.class, int.class);
+            var target = lookup.findStatic(owner, "biomeAt", signature);
+            var factory = LambdaMetafactory.metafactory(lookup, "resolve", MethodType.methodType(Resolver.class),
+                    signature, target, signature);
+            return (Resolver) factory.getTarget().invokeExact();
+        } catch (Throwable error) {
+            if (error instanceof VirtualMachineError fatal) throw fatal;
+            DiagnosticLog.errorf("[PlainCraft Biome Optimizer] 圣名之城群系接口加载失败 %s%n", error);
+            return NOOP;
+        }
     }
 
     private static Resolver loadSanctuary() {
