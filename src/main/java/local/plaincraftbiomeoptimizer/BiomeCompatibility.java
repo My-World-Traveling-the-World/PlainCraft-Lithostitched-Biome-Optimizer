@@ -119,6 +119,8 @@ public final class BiomeCompatibility {
     private static final class ColumnCache {
         private static final int SIZE = 2048;
         private static final int MASK = SIZE - 1;
+        // 45² ≤ 2048。同一采样器下，任意连续 45×45 个群系列跨高度复用时互不挤占。
+        private static final int QUART_ROW_STRIDE = 45;
 
         private final Object[] samplers = new Object[SIZE];
         private final long[] positions = new long[SIZE];
@@ -136,7 +138,9 @@ public final class BiomeCompatibility {
                 this.epoch = currentEpoch;
             }
             long position = (long) blockX << 32 | blockZ & 0xFFFF_FFFFL;
-            int slot = mix(position ^ System.identityHashCode(sampler)) & MASK;
+            // 仅用群系坐标选槽，命中仍核对完整方块坐标，避免边界两侧共用结果。
+            int column = (blockX >> 2) + (blockZ >> 2) * QUART_ROW_STRIDE;
+            int slot = (column ^ System.identityHashCode(sampler)) & MASK;
             if (this.samplers[slot] == sampler && this.positions[slot] == position) {
                 COLUMN_CACHE_HITS.increment();
                 return this.biomes[slot];
@@ -147,14 +151,6 @@ public final class BiomeCompatibility {
             this.biomes[slot] = biome;
             COLUMN_CACHE_MISSES.increment();
             return biome;
-        }
-
-        private static int mix(long value) {
-            value ^= value >>> 33;
-            value *= 0xff51afd7ed558ccdl;
-            value ^= value >>> 33;
-            value *= 0xc4ceb9fe1a85ec53l;
-            return (int) (value ^ value >>> 33);
         }
     }
 }

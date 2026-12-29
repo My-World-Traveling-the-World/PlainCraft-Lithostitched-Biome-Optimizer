@@ -7,6 +7,12 @@ import os
 import random
 import shutil
 import subprocess
+import tempfile
+
+
+JAVA_HOME = os.environ.get("JAVA_HOME")
+JAVAC = Path(JAVA_HOME) / "bin" / "javac.exe" if JAVA_HOME else "javac"
+JAVA = Path(JAVA_HOME) / "bin" / "java.exe" if JAVA_HOME else "java"
 
 
 HARNESS = r"""
@@ -94,6 +100,78 @@ public final class BiomeResultCacheHarness {
     }
 }
 """
+
+
+def verify_column_cache(project: Path) -> None:
+    # 仅模拟城市接口与加载环境，走实际的绑定、列缓存和布局失效入口。
+    stubs = {
+        "class_1959": "package net.minecraft; public class class_1959 {}",
+        "class_6544": "package net.minecraft; public class class_6544 { public static class class_6552 {} }",
+        "class_6880": "package net.minecraft; public class class_6880<T> {}",
+        "FabricLoader": """
+package net.fabricmc.loader.api;
+public class FabricLoader {
+    private static final FabricLoader INSTANCE = new FabricLoader();
+    private final java.util.Map<String, Object> share = new java.util.HashMap<>();
+    public static FabricLoader getInstance() { return INSTANCE; }
+    public boolean isModLoaded(String id) { return id.equals("ac_nailong_1"); }
+    public java.util.Map<String, Object> getObjectShare() { return share; }
+}
+""",
+        "SanctuaryRuntime": """
+package local.plaincraft.acnailong1;
+import local.plaincraftbiomeoptimizer.BiomeCompatibility;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.class_1959;
+import net.minecraft.class_6544.class_6552;
+import net.minecraft.class_6880;
+
+public class SanctuaryRuntime {
+    private static final class_6552 WORLD = new class_6552();
+    private static class_6880<class_1959> edge = new class_6880<>();
+    private static int calls;
+
+    public static class_6880<class_1959> biomeAt(class_6552 sampler, int x, int z) {
+        calls++;
+        return sampler == WORLD && x <= -1024 && z <= 0 ? edge : null;
+    }
+
+    public static void main(String[] args) {
+        for (int layer = 0; layer < 4; layer++) {
+            for (int x = -1088; x < -960; x += 4) {
+                for (int z = -64; z < 64; z += 4) {
+                    var expected = x <= -1024 && z <= 0 ? edge : null;
+                    assert BiomeCompatibility.sanctuaryBiome(WORLD, x, z) == expected;
+                }
+            }
+        }
+        assert calls == 32 * 32 : "repeated lookups for nearby columns: " + calls;
+        System.out.println("sanctuaryColumns=1024, requests=4096, resolverCalls=" + calls);
+        assert BiomeCompatibility.sanctuaryBiome(WORLD, -1023, 0) == null;
+        assert BiomeCompatibility.sanctuaryBiome(WORLD, -1024, 0) == edge;
+        assert BiomeCompatibility.sanctuaryBiome(new class_6552(), -1024, 0) == null;
+        edge = new class_6880<>();
+        Runnable invalidate = (Runnable) FabricLoader.getInstance().getObjectShare().get(
+                "plaincraft-lithostitched-biome-optimizer:invalidate_layout_v1");
+        invalidate.run();
+        assert BiomeCompatibility.sanctuaryBiome(WORLD, -1024, 0) == edge;
+    }
+}
+""",
+    }
+    main = project / "src/main/java/local/plaincraftbiomeoptimizer"
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        for name, source in stubs.items():
+            (work / (name + ".java")).write_text(source, encoding="utf-8")
+        subprocess.run([
+            JAVAC, "--release", "21", "-encoding", "UTF-8", "-d", work,
+            main / "BiomeCompatibility.java", main / "BiomeResultCache.java", main / "DiagnosticLog.java",
+            *work.glob("*.java"),
+        ], check=True)
+        subprocess.run([
+            JAVA, "-ea", "-cp", work, "local.plaincraft.acnailong1.SanctuaryRuntime",
+        ], check=True)
 
 
 def verify_search_tree_tie_model(project: Path) -> None:
@@ -197,12 +275,10 @@ def verify_minecraft_search_tree_tie(project: Path) -> None:
         project / "src" / "main" / "java" / "net" / "minecraft" / "PlainCraftDeterministicSearchTree.java",
         project / "src" / "test" / "java" / "net" / "minecraft" / "OpenCLBaseTieHarness.java",
     ]
-    javac = Path(r"C:\Program Files\Java\jdk-25.0.3\bin\javac.exe")
-    java = Path(r"C:\Program Files\Java\jdk-25.0.3\bin\java.exe")
     classpath_text = os.pathsep.join(map(str, classpath))
     subprocess.run(
         [
-            str(javac),
+            JAVAC,
             "--release",
             "21",
             "-encoding",
@@ -217,7 +293,7 @@ def verify_minecraft_search_tree_tie(project: Path) -> None:
     )
     subprocess.run(
         [
-            str(java),
+            JAVA,
             "-cp",
             str(classes) + os.pathsep + classpath_text,
             "net.minecraft.OpenCLBaseTieHarness",
@@ -230,6 +306,7 @@ def main() -> None:
     project = Path(__file__).resolve().parent
     verify_integer_climate_bounds(project)
     verify_fourth_round_sources(project)
+    verify_column_cache(project)
     verify_search_tree_tie_model(project)
     verify_minecraft_search_tree_tie(project)
     build = project / "build" / "cache-test"
@@ -250,11 +327,9 @@ def main() -> None:
         / "plaincraftbiomeoptimizer"
         / "BiomeResultCache.java"
     )
-    javac = Path(r"C:\Program Files\Java\jdk-25.0.3\bin\javac.exe")
-    java = Path(r"C:\Program Files\Java\jdk-25.0.3\bin\java.exe")
     subprocess.run(
         [
-            str(javac),
+            JAVAC,
             "--release",
             "21",
             "-encoding",
@@ -267,7 +342,7 @@ def main() -> None:
         check=True,
     )
     subprocess.run(
-        [str(java), "-cp", str(classes), "local.plaincraftbiomeoptimizer.BiomeResultCacheHarness"],
+        [JAVA, "-cp", str(classes), "local.plaincraftbiomeoptimizer.BiomeResultCacheHarness"],
         check=True,
     )
 

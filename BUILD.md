@@ -12,7 +12,7 @@
 |---|---|
 | `build_patch.py` | 核心构建脚本：校验基准 SHA-256 → 编译 `TARGET_SOURCES` → 替换写入输出 JAR |
 | `verify_patch.py` | 产物校验：检查必需条目、mod id、版本号、mixin 列表、字节码标记及已移除类清理 |
-| `test_cache.py` | 回归测试：整数气候边界（865 万+ 次精确对比）、源码契约、SearchTree 平局模型、32 线程并发缓存压测 |
+| `test_cache.py` | 回归测试：整数气候边界、源码契约、巨构列缓存、SearchTree 平局模型与实类对照、32 线程并发缓存压测 |
 | `deploy_patch.py` | 通用部署与 `.bak` 备份脚本（通过 `--source` / `--target` 传参） |
 | `src/main/java/...` | 补丁源码（Java 21 目标，使用 Intermediary 混淆名引用原版类/方法） |
 | `src/main/resources/` | `fabric.mod.json` 与 Mixin 配置，构建时覆盖写入输出 JAR |
@@ -24,6 +24,7 @@
 
 ```powershell
 cd <repo-root>
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21'
 
 # 1. 从客户端版本 JSON 收集全部运行库 JAR（DataFixerUpper 等不在 client jar 内）
 $libsRoot = '<minecraft-dir>/libraries'
@@ -39,15 +40,16 @@ foreach ($lib in $meta.libraries) {
 }
 
 # 2. 五个核心构建依赖
-$mc    = "$instanceDir/.fabric/remappedJars/minecraft-1.21.1-0.19.3/client-intermediary.jar"
-$mixin = '<gradle-cache>/modules-2/files-2.1/org.spongepowered/mixin/0.8.5/<hash>/mixin-0.8.5.jar'
-$litho = "$instanceDir/mods/lithostitched-1.8.0+beta6-fabric-21.1.jar"
+$mc    = "$instanceDir/.fabric/remappedJars/minecraft-1.21.1-0.20.1/client-intermediary.jar"
+$mixin = "$libsRoot/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar"
+$litho = "$instanceDir/mods/lithostitched-1.8.1-fabric-21.1.jar"
 $terra = "$instanceDir/mods/TerraBlender-fabric-1.21.1-4.1.0.8.jar"
-$fl    = "$libsRoot/net/fabricmc/fabric-loader/0.19.3/fabric-loader-0.19.3.jar"
+$fl    = "$libsRoot/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar"
 
-# 3. 执行构建（如需指定 javac 路径可追加 --javac <path-to-javac>）
-$args = @(
+# 3. 使用与回归测试相同的 JDK 构建
+$patchArgs = @(
   'build_patch.py',
+  '--javac', "$env:JAVA_HOME/bin/javac.exe",
   '--base', 'base/plaincraft-lithostitched-biome-optimizer-0.1.6.4-local.jar',
   '--minecraft', $mc,
   '--mixin', $mixin,
@@ -56,8 +58,8 @@ $args = @(
   '--fabric-loader', $fl,
   '--output', 'build/plaincraft-lithostitched-biome-optimizer-0.1.6.5-local.jar'
 )
-foreach ($l in $libs) { $args += '--dependency'; $args += $l }
-python @args
+foreach ($l in $libs) { $patchArgs += @('--dependency', $l) }
+python @patchArgs
 ```
 
 **构建关键点**：
@@ -87,14 +89,23 @@ python test_cache.py
 
 通过标准：
 - `verify_patch.py` 输出 `entries=...` 与 `SHA-256=...`，退出码 `0`。
-- `test_cache.py` 退出码 `0`，且完整输出以下 5 项校验结果：
+- `test_cache.py` 优先从 `JAVA_HOME` 读取 JDK，未设置时使用 `PATH`。退出码 `0`，且完整输出以下 6 项校验结果：
   ```text
   minecraftSearchTreeTie=history-second/deterministic-first, randomParity=500000
   threads=32, operations=6400000
   integerClimateBounds=8650752 exact comparisons
   fourthRoundSourceChecks=passed
+  sanctuaryColumns=1024, requests=4096, resolverCalls=1024
   searchTreeTieModel=history-dependent/canonical-root-first
   ```
+
+### 2026-12-29 巨构群系列缓存复测
+
+`BiomeCompatibility` 用群系坐标和 45 列行距选择线程内的 2,048 个缓存槽。同一采样器连续 45×45 个群系列各占一槽，命中还需核对采样器和完整方块坐标。更大范围、不同采样器或同一群系列中的不同方块仍可能相互替换。布局变化后重新解析。
+
+新增回归以城市接口替身执行实际列缓存代码。32×32 列重复查询四层，4,096 次请求只调用 1,024 次解析，负坐标边界、切换采样器和布局失效通过。另一次圣名之城边缘离线回放覆盖 1,024 个区块，解析次数从 19,882 降到 16,384，逐次返回的群系一致。以上计数衡量离线查询工作量，整合包运行耗时及 GPU 表现待实测。
+
+JDK 21 离线执行 `build_patch.py`、`verify_patch.py` 与 `test_cache.py`，6 项回归通过。两份 Fabric Loader 0.19.3、0.20.1 的 intermediary 运行库各通过 500,000 次 SearchTree 对照。校验固定基准后重编 22 个类，其余 8 个类逐字节匹配基准。构件 `build/plaincraft-lithostitched-biome-optimizer-0.1.6.5-local.jar` 共 40 个条目、56,083 字节，SHA-256 为 `25422D38B9563E5D87AF9094BCBE1579C6473399C35BF7027BC5323833E92590`。日志见 `build/verification-biome-columns-20261229.log`。
 
 ---
 
