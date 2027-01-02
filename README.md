@@ -1,20 +1,8 @@
-<div align="center">
+# ![云游四海 · 群系查询优化 · BIOME LOOKUP](docs/plaincraft-cover.png)
 
-# PlainCraft Lithostitched Biome Optimizer
+**[云游四海](https://github.com/My-World-Traveling-the-World)**　·　Minecraft 1.21.1　·　Fabric　·　Java 21　·　`0.1.6.5-local`
 
-**面向 Minecraft 1.21.1 的 Lithostitched 群系注入索引优化、TerraBlender 确定性树搜索与 C2ME OpenCL 气候桥接补丁**
-
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-5D8731?style=flat-square)
-![Loader](https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=flat-square)
-![Java](https://img.shields.io/badge/Java-21+-ED8B00?style=flat-square)
-![Type](https://img.shields.io/badge/Type-Mixin%20%2B%20Python%20Patcher-4A6FA5?style=flat-square)
-![License](https://img.shields.io/badge/License-未声明-7A7A7A?style=flat-square)
-[![GitHub Stars](https://img.shields.io/github/stars/My-World-Traveling-the-World/PlainCraft-Lithostitched-Biome-Optimizer?style=flat-square)](https://github.com/My-World-Traveling-the-World/PlainCraft-Lithostitched-Biome-Optimizer/stargazers)
-[![GitHub Issues](https://img.shields.io/github/issues/My-World-Traveling-the-World/PlainCraft-Lithostitched-Biome-Optimizer?style=flat-square)](https://github.com/My-World-Traveling-the-World/PlainCraft-Lithostitched-Biome-Optimizer/issues)
-
-</div>
-
----
+相同位置的群系解析可以复用。切换存档或改变巨构布局时，缓存跟随新的世界与布局建立，避免上一张地图的结果影响新区域。
 
 ## 简介
 
@@ -116,12 +104,7 @@ python test_cache.py
 ## 许可证
 
 `未声明`（`src/main/resources/fabric.mod.json` 中未包含 `license` 字段，仓库内无 `LICENSE` 文件）。
+
 ---
 
-## 🧩 云游四海生态
-
-本项目属于 **[云游四海（PlainCraft）](https://github.com/My-World-Traveling-the-World)** Minecraft 1.21.1 Fabric 开源模组生态：
-
-- 🌏 **[云游四海组织主页](https://github.com/My-World-Traveling-the-World)** — 全生态 44 个公开模组/组件索引与世界生成架构总览
-- 🔌 **[PlainCraft-Worldgen-API](https://github.com/My-World-Traveling-the-World/PlainCraft-Worldgen-API)** — 公共世界生成与负载协同前置契约（`roadweaver_api`）
-- 🌊 **[Streams-Reflowing](https://github.com/My-World-Traveling-the-World/Streams-Reflowing)** → 🏯 **[PlainCraft-Great-Wall](https://github.com/My-World-Traveling-the-World/PlainCraft-Great-Wall)** → 🛤️ **[Roadweaver-Remastered](https://github.com/My-World-Traveling-the-World/Roadweaver-Remastered)** — 主世界严格串行生成核心三部曲
+[云游四海主页](https://github.com/My-World-Traveling-the-World)　·　[公开项目目录](https://github.com/My-World-Traveling-the-World/.github/blob/main/README.md)
