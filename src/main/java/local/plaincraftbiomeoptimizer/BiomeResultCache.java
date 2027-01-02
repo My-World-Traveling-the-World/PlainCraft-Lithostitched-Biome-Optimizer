@@ -1,5 +1,6 @@
 package local.plaincraftbiomeoptimizer;
 
+import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -25,7 +26,7 @@ public final class BiomeResultCache {
         Object value = table.values[index];
         if (value == null
                 || table.sources[index] != source
-                || table.samplers[index] != sampler
+                || !table.samplers.matches(index, sampler)
                 || table.generations[index] != sourceGeneration
                 || table.quartX[index] != quartX
                 || table.quartY[index] != quartY
@@ -67,7 +68,7 @@ public final class BiomeResultCache {
         table.ensureEpoch(lookupEpoch);
         int index = index(source, sampler, sourceGeneration, quartX, quartY, quartZ);
         table.sources[index] = source;
-        table.samplers[index] = sampler;
+        table.samplers.set(index, sampler);
         table.generations[index] = sourceGeneration;
         table.quartX[index] = quartX;
         table.quartY[index] = quartY;
@@ -100,10 +101,40 @@ public final class BiomeResultCache {
         return (int) hash & TABLE_MASK;
     }
 
+    // A per-chunk Climate.Sampler can reach the entire NoiseChunk through its
+    // density functions. Keep identity matching without pinning finished chunks.
+    static final class SamplerKeys {
+        private final WeakReference<Object>[] slots;
+        private WeakReference<Object> last;
+
+        @SuppressWarnings("unchecked")
+        SamplerKeys(int capacity) {
+            slots = (WeakReference<Object>[]) new WeakReference<?>[capacity];
+        }
+
+        boolean matches(int index, Object sampler) {
+            WeakReference<Object> key = slots[index];
+            return key != null && sampler != null && key.refersTo(sampler);
+        }
+
+        void set(int index, Object sampler) {
+            // Consecutive coordinates of a chunk share one reference.
+            if (last == null || !last.refersTo(sampler)) {
+                last = new WeakReference<>(sampler);
+            }
+            slots[index] = last;
+        }
+
+        void clear() {
+            Arrays.fill(slots, null);
+            last = null;
+        }
+    }
+
     private static final class Table {
         private long epoch = Long.MIN_VALUE;
         private final Object[] sources = new Object[TABLE_SIZE];
-        private final Object[] samplers = new Object[TABLE_SIZE];
+        private final SamplerKeys samplers = new SamplerKeys(TABLE_SIZE);
         private final Object[] values = new Object[TABLE_SIZE];
         private final long[] generations = new long[TABLE_SIZE];
         private final int[] quartX = new int[TABLE_SIZE];
@@ -115,7 +146,7 @@ public final class BiomeResultCache {
                 return;
             }
             Arrays.fill(this.sources, null);
-            Arrays.fill(this.samplers, null);
+            this.samplers.clear();
             Arrays.fill(this.values, null);
             this.epoch = expectedEpoch;
         }

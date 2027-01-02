@@ -60,6 +60,10 @@ flowchart LR
 
 ## 构建与本地验证
 
+长时间预生成时，群系列和三维结果缓存使用弱引用识别采样器，避免工作线程保留已完成区块的密度计算数据。[缓存实现](docs/architecture.md)
+
+在 JDK 21 上，单线程离线创建 1,024 个 Minecraft 1.21.1 原版 `NoiseChunk`，使用原版主世界密度函数和相同的查询顺序。回收后仍存活的 `NoiseChunk` 从 405 个减至 0 个，进程 Java 堆增量由 33.70 MiB 降至约 0.09 MiB。两次列缓存命中均为 1,568,640 次。该数字仅对应这组独立测试。`test_cache.py` 另验证了 256 个结束采样器均能回收，存活采样器持续命中，32 线程共完成 640 万轮结果缓存操作。
+
 本仓库**不是 Gradle 构建工程**，而是一套 **Python + `javac` 增量补丁流水线**：先以 `base/plaincraft-lithostitched-biome-optimizer-0.1.6.4-local.jar` 作为基准，仅编译 `build_patch.py` 中列出的 `TARGET_SOURCES`（使用 `-implicit:none`），再覆盖资源与目标 `.class` 生成新 JAR。
 
 详细参数、依赖清单与排障说明见 [BUILD.md](BUILD.md)，核心流程如下：

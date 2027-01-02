@@ -122,7 +122,7 @@ public final class BiomeCompatibility {
         // 45² ≤ 2048。同一采样器下，任意连续 45×45 个群系列跨高度复用时互不挤占。
         private static final int QUART_ROW_STRIDE = 45;
 
-        private final Object[] samplers = new Object[SIZE];
+        private final BiomeResultCache.SamplerKeys samplers = new BiomeResultCache.SamplerKeys(SIZE);
         private final long[] positions = new long[SIZE];
         @SuppressWarnings("unchecked")
         private final class_6880<class_1959>[] biomes =
@@ -133,7 +133,7 @@ public final class BiomeCompatibility {
                 class_6544.class_6552 sampler, int blockX, int blockZ) {
             long currentEpoch = CACHE_EPOCH.get();
             if (this.epoch != currentEpoch) {
-                Arrays.fill(this.samplers, null);
+                this.samplers.clear();
                 Arrays.fill(this.biomes, null);
                 this.epoch = currentEpoch;
             }
@@ -141,12 +141,12 @@ public final class BiomeCompatibility {
             // 仅用群系坐标选槽，命中仍核对完整方块坐标，避免边界两侧共用结果。
             int column = (blockX >> 2) + (blockZ >> 2) * QUART_ROW_STRIDE;
             int slot = (column ^ System.identityHashCode(sampler)) & MASK;
-            if (this.samplers[slot] == sampler && this.positions[slot] == position) {
+            if (this.positions[slot] == position && this.samplers.matches(slot, sampler)) {
                 COLUMN_CACHE_HITS.increment();
                 return this.biomes[slot];
             }
             class_6880<class_1959> biome = SANCTUARY.resolve(sampler, blockX, blockZ);
-            this.samplers[slot] = sampler;
+            this.samplers.set(slot, sampler);
             this.positions[slot] = position;
             this.biomes[slot] = biome;
             COLUMN_CACHE_MISSES.increment();

@@ -21,6 +21,7 @@ REQUIRED_ENTRIES = {
     "local/plaincraftbiomeoptimizer/BiomeSourceTopology.class",
     "local/plaincraftbiomeoptimizer/MultiNoiseBaseResolver.class",
     "local/plaincraftbiomeoptimizer/BiomeResultCache.class",
+    "local/plaincraftbiomeoptimizer/BiomeResultCache$SamplerKeys.class",
     "local/plaincraftbiomeoptimizer/BiomeResultCache$Table.class",
     "local/plaincraftbiomeoptimizer/OpenCLBiomeResolver.class",
     "local/plaincraftbiomeoptimizer/compat/SanctuaryCompatibility.class",

@@ -120,7 +120,11 @@ public class FabricLoader {
 """,
         "SanctuaryRuntime": """
 package local.plaincraft.acnailong1;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import local.plaincraftbiomeoptimizer.BiomeCompatibility;
+import local.plaincraftbiomeoptimizer.BiomeResultCache;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.class_1959;
 import net.minecraft.class_6544.class_6552;
@@ -134,6 +138,18 @@ public class SanctuaryRuntime {
     public static class_6880<class_1959> biomeAt(class_6552 sampler, int x, int z) {
         calls++;
         return sampler == WORLD && x <= -1024 && z <= 0 ? edge : null;
+    }
+
+    private static List<WeakReference<class_6552>> finishedChunks() {
+        List<WeakReference<class_6552>> finished = new ArrayList<>();
+        for (int i = 0; i < 256; i++) {
+            class_6552 sampler = new class_6552();
+            finished.add(new WeakReference<>(sampler));
+            BiomeCompatibility.sanctuaryBiome(sampler, i * 4, 0);
+            BiomeResultCache.put(WORLD, sampler, 1L, i, 0, 0, edge);
+            assert BiomeResultCache.get(WORLD, sampler, 1L, i, 0, 0) == edge;
+        }
+        return finished;
     }
 
     public static void main(String[] args) {
@@ -155,6 +171,18 @@ public class SanctuaryRuntime {
                 "plaincraft-lithostitched-biome-optimizer:invalidate_layout_v1");
         invalidate.run();
         assert BiomeCompatibility.sanctuaryBiome(WORLD, -1024, 0) == edge;
+
+        var finished = finishedChunks();
+        BiomeCompatibility.sanctuaryBiome(WORLD, -1024, 0);
+        BiomeResultCache.put(WORLD, WORLD, 1L, -256, 0, 0, edge);
+        int beforeGc = calls;
+        System.gc();
+        long retained = finished.stream().filter(key -> key.get() != null).count();
+        assert retained == 0 : "finished samplers still retained by worker: " + retained;
+        assert BiomeCompatibility.sanctuaryBiome(WORLD, -1024, 0) == edge;
+        assert calls == beforeGc : "live sampler missed the column cache";
+        assert BiomeResultCache.get(WORLD, WORLD, 1L, -256, 0, 0) == edge;
+        System.out.println("finishedSamplers=" + finished.size() + ", retained=" + retained);
     }
 }
 """,
@@ -170,7 +198,8 @@ public class SanctuaryRuntime {
             *work.glob("*.java"),
         ], check=True)
         subprocess.run([
-            JAVA, "-ea", "-cp", work, "local.plaincraft.acnailong1.SanctuaryRuntime",
+            JAVA, "-ea", "-XX:+UseSerialGC", "-XX:-DisableExplicitGC",
+            "-cp", work, "local.plaincraft.acnailong1.SanctuaryRuntime",
         ], check=True)
 
 
@@ -413,7 +442,7 @@ def verify_fourth_round_sources(project: Path) -> None:
         "COLUMN_CACHE_HITS",
         "CACHE_EPOCH",
         "Sanctuary column cache",
-        "this.samplers[slot] == sampler",
+        "this.samplers.matches(slot, sampler)",
     ):
         if marker not in compatibility:
             raise AssertionError(f"sanctuary column cache marker missing: {marker}")

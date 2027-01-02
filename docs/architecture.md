@@ -12,9 +12,11 @@
 | `CompiledSource` / `CompiledParameters` | 将 `ForcePlacement`、`DispatchAlternateLayout`、`ReplacePartially`、`ReplaceFully` 预编译为紧凑数组，按评估成本排序，并将气候边界转为整数单元范围 |
 | `MultiNoiseBaseResolver` | 直接解析基础 `MultiNoise` 参数；支持普通位置解析与无历史确定性规范解析（`resolveCanonical`） |
 | `PlainCraftDeterministicSearchTree` | 通过启动期缓存的 `MethodHandle` 读取 `SearchTree` 私有根节点与叶子值，传入 `null` 历史进行根节点确定性遍历 |
-| `BiomeCompatibility` / `SanctuaryCompatibility` | 按 `(sampler, blockX, blockZ)` 维护 2048 槽 `ThreadLocal<ColumnCache>`，缓存黄金树圣域覆盖判定 |
+| `BiomeCompatibility` / `SanctuaryCompatibility` | 按 `(sampler, blockX, blockZ)` 维护 2048 槽 `ThreadLocal<ColumnCache>`，缓存黄金树和圣名之城的覆盖判定 |
 | `BiomeResultCache` | 基于 `ThreadLocal` 与全局 `epoch` 的 CPU 采样结果缓存（OpenCL 路径刻意绕过，避免高频写缓存） |
 | `BiomeOptimizerTelemetry` | 线程局部统计与按位掩码触发的抽样一致率校验 |
+
+区块生成时，`Climate.Sampler` 的密度函数可能引用整个 `NoiseChunk`。列缓存和三维结果缓存都通过 `SamplerKeys` 弱引用采样器，连续查询同一采样器时共用一个键。查询按对象身份和完整坐标匹配，世界或布局变化仍按 `epoch` 失效。`test_cache.py` 同时检查已结束的区块可回收、存活采样器仍能命中。
 
 ## 2. 抽样一致率与降级阈值
 

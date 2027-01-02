@@ -45,6 +45,7 @@ EXPECTED_CLASSES = {
     "local/plaincraftbiomeoptimizer/CompiledSource$FullRule.class",
     "local/plaincraftbiomeoptimizer/CompiledSource$RuleCache.class",
     "local/plaincraftbiomeoptimizer/BiomeResultCache.class",
+    "local/plaincraftbiomeoptimizer/BiomeResultCache$SamplerKeys.class",
     "local/plaincraftbiomeoptimizer/BiomeResultCache$Table.class",
     "local/plaincraftbiomeoptimizer/BiomeSourceTopology.class",
     "local/plaincraftbiomeoptimizer/MixinSelfAudit.class",
